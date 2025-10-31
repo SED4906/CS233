@@ -1,20 +1,49 @@
+require('dotenv').config()
+const { Sequelize, DataTypes } = require('sequelize');
 const express = require('express');
 const cors = require('cors');
 const serveStatic = require('serve-static');
 const app = express();
 const port = 3000;
 
-var items = {"0":{task:"test"}};
+
+const sequelize = new Sequelize(process.env.DB_NAME, process.env.DB_USER, process.env.DB_PASS, {
+    host: 'localhost',
+    dialect: 'postgres'
+})
+
+const TodoItem = sequelize.define(
+    'TodoItem',
+    {
+        uuid: {
+            type: DataTypes.UUID,
+            defaultValue: DataTypes.UUIDV4,
+            primaryKey: true,
+        },
+        task: {
+            type: DataTypes.STRING,
+            allowNull: false
+        },
+        description: {
+            type: DataTypes.STRING,
+        },
+        dueBy: {
+            type: DataTypes.DATE,
+        }
+    }
+);
+TodoItem.sync()
 
 app.use(express.json());
 app.use(cors())
 app.use(serveStatic("static"))
 
-app.get('/todo', (req, res) => {
-    res.send(items);
+app.get('/todo', async (req, res) => {
+    const result = await TodoItem.findAll();
+    res.send(result.map((i)=>{return {uuid: i.uuid, task: i.task, description: i.description, dueBy: i.dueBy}}));
 });
 
-app.put('/todo', (req, res) => {
+app.post('/todo', (req, res) => {
     let item = req.body;
     if (item.task === undefined) {
         res.status(400).send()
@@ -27,31 +56,35 @@ app.put('/todo', (req, res) => {
     if (item.dueBy !== undefined) {
         data.dueBy = item.dueBy.toString();
     }
-    let uuid = crypto.randomUUID();
-    items[uuid] = data;
+    const { uuid } = TodoItem.create(data);
     res.send(uuid);
 });
 
-app.delete('/todo/:uuid', (req, res) => {
-    delete items[req.params.uuid];
+app.delete('/todo/:uuid', async (req, res) => {
+    await (await TodoItem.findByPk(req.params.uuid)).destroy();
     res.send()
 })
 
 app.patch('/todo/:uuid', (req, res) => {
-    if (items[req.params.uuid] === undefined) {
-        res.status(400).send()
-        return;
-    }
+    const data = {};
     if (req.body.task !== undefined) {
-        items[req.params.uuid].task = req.body.task.toString();
+        data.task = req.body.task.toString();
     }
     if (req.body.description !== undefined) {
-        items[req.params.uuid].description = req.body.description.toString();
+        data.description = req.body.description.toString();
     }
     if (req.body.dueBy !== undefined) {
-        items[req.params.uuid].dueBy = req.body.dueBy.toString();
+        data.dueBy = req.body.dueBy.toString();
     }
-    res.send(items[req.params.uuid])
+    TodoItem.update(
+        data,
+        {
+            where: {
+                uuid: reportError.params.uuid
+            }
+        }
+    )
+    res.send()
 })
 
 app.listen(port, () => {

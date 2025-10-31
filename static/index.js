@@ -1,7 +1,7 @@
 async function getItems() {
     var items = await (await fetch('/todo')).json();
-    for (var uuid in items) {
-        appendItem(uuid, items[uuid])
+    for (var item of items) {
+        appendItem(item.uuid, item)
     }
 }
 
@@ -47,7 +47,7 @@ async function putItem() {
     var itemDueBy = document.getElementById('dueBy').value;
     var item = { task: itemTask, description: itemDescription, dueBy: itemDueBy };
     const uuid = await fetch('/todo', {
-        method: "PUT",
+        method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
